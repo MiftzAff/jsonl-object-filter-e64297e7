@@ -1,19 +1,25 @@
-import { readFileSync } from "node:fs";
-const b = readFileSync(process.argv[2]);
-const dec = new TextDecoder("utf-8", { fatal: true });
-const out: Buffer[] = [];
+const fs = require("fs");
+const indir = process.env.MAKEFUN_INPUT_DIR || "/input";
+const outdir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
+const name = fs.readdirSync(indir)[0];
+const data = fs.readFileSync(indir + "/" + name);
+const kept = [];
 let start = 0;
-for (let i = 0; i <= b.length; i++) {
-  if (i !== b.length && b[i] !== 10) continue;
-  if (i === b.length && start === b.length) break;
-  const line = b.subarray(start, i); start = i + 1;
-  let a = 0, z = line.length - 1;
-  while (a <= z && (line[a] === 32 || line[a] === 9 || line[a] === 13)) a++;
-  while (z >= a && (line[z] === 32 || line[z] === 9 || line[z] === 13)) z--;
-  if (a > z || line[a] !== 123 || line[z] !== 125) continue;
-  try {
-    const v = JSON.parse(dec.decode(line));
-    if (v !== null && typeof v === "object" && !Array.isArray(v)) out.push(Buffer.from(line), Buffer.from("\n"));
-  } catch {}
+for (let i = 0; i <= data.length; i++) {
+  if (i === data.length && start === i) break;
+  if (i === data.length || data[i] === 10) {
+    const line = data.subarray(start, i);
+    let first = 0;
+    while (first < line.length && (line[first] === 32 || line[first] === 9 || line[first] === 13)) first++;
+    if (line[first] !== 123) { start = i + 1; continue; }
+    try {
+      const value = JSON.parse(line.toString("utf8"));
+      if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+        kept.push(line, Buffer.from([10]));
+      }
+    } catch {}
+    start = i + 1;
+  }
 }
-process.stdout.write(Buffer.concat(out));
+fs.mkdirSync(outdir, { recursive: true });
+fs.writeFileSync(outdir + "/" + name.replace(/\.in$/, ".out"), Buffer.concat(kept));
